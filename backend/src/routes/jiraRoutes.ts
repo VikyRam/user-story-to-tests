@@ -5,6 +5,7 @@
 
 import express from 'express'
 import { jiraService, JiraError, fetchProjectsWithCredentials, fetchStoriesWithCredentials } from '../services/jiraService'
+import { UnsafeJiraUrlError } from '../security/urlGuard'
 
 export const jiraRouter = express.Router()
 
@@ -64,7 +65,7 @@ jiraRouter.post('/projects', async (req: express.Request, res: express.Response)
     console.log('[ROUTE] POST /api/jira/projects (with custom credentials)')
     
     const projects = await fetchProjectsWithCredentials(jiraUrl, jiraEmail, jiraApiToken)
-    
+
     res.json({
       success: true,
       data: projects,
@@ -72,6 +73,14 @@ jiraRouter.post('/projects', async (req: express.Request, res: express.Response)
       timestamp: new Date().toISOString()
     })
   } catch (error) {
+    if (error instanceof UnsafeJiraUrlError) {
+      console.warn('[JIRA ROUTE] Rejected unsafe Jira URL:', error.message)
+      res.status(400).json({
+        success: false,
+        error: error.message
+      })
+      return
+    }
     console.error('[ROUTE ERROR]', error)
     res.status(500).json({
       success: false,
@@ -158,7 +167,7 @@ jiraRouter.post('/projects/:projectKey/stories', async (req: express.Request, re
     console.log(`[ROUTE] POST /api/jira/projects/${projectKey}/stories (with custom credentials)`)
     
     const stories = await fetchStoriesWithCredentials(projectKey, jiraUrl, jiraEmail, jiraApiToken)
-    
+
     res.json({
       success: true,
       projectKey,
@@ -167,6 +176,14 @@ jiraRouter.post('/projects/:projectKey/stories', async (req: express.Request, re
       timestamp: new Date().toISOString()
     })
   } catch (error) {
+    if (error instanceof UnsafeJiraUrlError) {
+      console.warn('[JIRA ROUTE] Rejected unsafe Jira URL:', error.message)
+      res.status(400).json({
+        success: false,
+        error: error.message
+      })
+      return
+    }
     console.error('[ROUTE ERROR]', error)
     res.status(500).json({
       success: false,
@@ -278,7 +295,7 @@ jiraRouter.post('/test-credentials', async (req: express.Request, res: express.R
     }
 
     console.log('[ROUTE] POST /api/jira/test-credentials')
-    console.log('[JIRA TEST] Testing credentials for:', jiraUrl, '| Email:', jiraEmail)
+    console.log('[JIRA TEST] Testing credentials for:', jiraUrl)
 
     // Create test service with provided credentials
     const { testJiraCredentials } = require('../services/jiraService')

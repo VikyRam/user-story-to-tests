@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Security Hardening — Before &amp; After (Plain-English Overview)</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  @page{ size:A4; margin:16mm 14mm; }
+  body{
+    font-family:'Segoe UI',Arial,sans-serif;
+    font-size:12.5px;
+    line-height:1.55;
+    color:#1a1a2e;
+    background:#fff;
+  }
+  :root{
+    --navy:#0d1b4b;
+    --blue:#1a5fb4;
+    --cyan:#0ea5e9;
+    --green:#16a34a;
+    --green-bg:#f0fdf4;
+    --green-border:#bbf7d0;
+    --red:#dc2626;
+    --red-bg:#fef2f2;
+    --red-border:#fecaca;
+    --amber:#b45309;
+    --amber-bg:#fffbeb;
+    --gray50:#f8fafc;
+    --gray100:#f1f5f9;
+    --gray200:#e2e8f0;
+    --gray400:#94a3b8;
+    --gray600:#475569;
+    --gray700:#334155;
+  }
+  .pb-before{page-break-before:always;}
+  .pb-avoid{page-break-inside:avoid;}
+
+  /* Cover */
+  .cover{
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    padding:55px 46px 36px;
+    background:linear-gradient(160deg,#0d1b4b 0%,#1a5fb4 55%,#0ea5e9 100%);
+    color:#fff;
+    page-break-after:always;
+  }
+  .cover-badge{
+    display:inline-block;
+    background:rgba(255,255,255,0.18);
+    border:1px solid rgba(255,255,255,0.4);
+    border-radius:20px;
+    padding:5px 16px;
+    font-size:11px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    margin-bottom:14px;
+  }
+  .cover h1{font-size:34px;font-weight:800;line-height:1.2;margin-bottom:14px;}
+  .cover h1 span{color:#7dd3fc;}
+  .cover-subtitle{font-size:15px;opacity:0.9;max-width:560px;margin-bottom:30px;}
+  .cover-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:10px;}
+  .cover-stat{background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.24);border-radius:12px;padding:16px 14px;}
+  .cover-stat .num{font-size:26px;font-weight:800;}
+  .cover-stat .label{font-size:10.5px;opacity:0.85;margin-top:4px;text-transform:uppercase;letter-spacing:0.5px;}
+  .cover-footer{font-size:11px;opacity:0.75;border-top:1px solid rgba(255,255,255,0.25);padding-top:14px;}
+
+  /* Section headers */
+  .section{padding:6px 2px 26px;}
+  .section-eyebrow{font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--blue);font-weight:700;margin-bottom:6px;}
+  .section h2{font-size:20px;color:var(--navy);margin-bottom:10px;}
+  .section p.lead{font-size:13px;color:var(--gray700);margin-bottom:16px;max-width:760px;}
+
+  /* Plain-english intro cards */
+  .intro-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px;}
+  .intro-card{background:var(--gray50);border:1px solid var(--gray200);border-radius:10px;padding:16px 18px;}
+  .intro-card h3{font-size:13px;color:var(--navy);margin-bottom:6px;}
+  .intro-card p{font-size:11.5px;color:var(--gray700);}
+
+  /* Flow diagram */
+  .flow-wrap{margin:18px 0 26px;}
+  .flow-label{
+    display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;
+    padding:4px 12px;border-radius:6px;margin-bottom:10px;
+  }
+  .flow-label.before{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);}
+  .flow-label.after{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);}
+  .flow-row{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;}
+  .flow-box{
+    flex:1 1 140px;
+    border-radius:10px;
+    padding:12px 12px;
+    font-size:11px;
+    color:#fff;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    text-align:center;
+    min-height:64px;
+  }
+  .flow-box .icon{font-size:18px;margin-bottom:4px;}
+  .flow-box.neutral{background:var(--gray600);}
+  .flow-box.danger{background:var(--red);}
+  .flow-box.warn{background:var(--amber);}
+  .flow-box.safe{background:var(--green);}
+  .flow-box.info{background:var(--blue);}
+  .flow-arrow{
+    display:flex;align-items:center;justify-content:center;
+    flex:0 0 30px;font-size:18px;color:var(--gray400);font-weight:700;
+  }
+  .flow-note{
+    margin-top:8px;font-size:10.5px;color:var(--gray700);background:var(--gray50);
+    border-left:3px solid var(--gray400);padding:8px 12px;border-radius:0 6px 6px 0;
+  }
+  .flow-note.danger-note{border-left-color:var(--red);}
+  .flow-note.safe-note{border-left-color:var(--green);}
+
+  /* Flowchart */
+  .flowchart{display:flex;flex-direction:column;align-items:center;margin:6px 0 2px;}
+  .fc-box{
+    width:88%;max-width:560px;border-radius:7px;padding:6px 14px;font-size:9.5px;line-height:1.25;
+    text-align:center;color:#fff;font-weight:600;
+  }
+  .fc-box.neutral{background:var(--gray600);}
+  .fc-box.danger{background:var(--red);}
+  .fc-box.safe{background:var(--green);}
+  .fc-box.info{background:var(--blue);}
+  .fc-checkpoint{
+    width:88%;max-width:560px;border-radius:7px;padding:6px 14px;font-size:9.5px;line-height:1.25;
+    text-align:center;font-weight:700;background:var(--amber-bg);color:var(--amber);
+    border:1.5px dashed var(--amber);
+  }
+  .fc-outcome{
+    width:78%;max-width:500px;font-size:8.5px;line-height:1.2;padding:3px 12px;margin-top:2px;border-radius:0 5px 5px 5px;
+    background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);align-self:center;
+  }
+  .fc-arrow-down{font-size:11px;color:var(--gray400);line-height:1;text-align:center;padding:0;font-weight:700;}
+  .fc-arrow-down .pass-label{font-size:8px;color:var(--green);font-weight:700;text-transform:uppercase;display:block;}
+  .fc-endnote{
+    width:88%;max-width:560px;border-radius:7px;padding:7px 14px;font-size:8.5px;line-height:1.25;margin-top:2px;
+  }
+  .fc-endnote.danger-end{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);}
+  .fc-endnote.safe-end{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);}
+  .flowchart-cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:6px;}
+  .flowchart-col-label{
+    text-align:center;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;
+    padding:3px;border-radius:5px;margin-bottom:5px;
+  }
+  .flowchart-col-label.before{background:var(--red-bg);color:var(--red);}
+  .flowchart-col-label.after{background:var(--green-bg);color:var(--green);}
+
+  /* Issue cards */
+  .issue-card{border:1px solid var(--gray200);border-radius:12px;margin-bottom:16px;overflow:hidden;}
+  .issue-header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:10px 16px;background:var(--navy);color:#fff;
+  }
+  .issue-header .title{font-size:13px;font-weight:700;}
+  .severity-pill{font-size:9.5px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;padding:3px 10px;border-radius:20px;}
+  .severity-critical{background:#7f1d1d;color:#fecaca;}
+  .severity-high{background:#78350f;color:#fde68a;}
+  .severity-feature{background:#1e3a8a;color:#bfdbfe;}
+  .issue-body{display:grid;grid-template-columns:1fr 1fr;gap:0;}
+  .issue-col{padding:14px 16px;font-size:11.3px;}
+  .issue-col.before{background:var(--red-bg);border-right:1px solid var(--gray200);}
+  .issue-col.after{background:var(--green-bg);}
+  .issue-col .tag{font-size:9.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:6px;}
+  .issue-col.before .tag{color:var(--red);}
+  .issue-col.after .tag{color:var(--green);}
+  .issue-col p{color:var(--gray700);margin-bottom:6px;}
+  .analogy{font-style:italic;color:var(--gray600);font-size:10.5px;background:rgba(255,255,255,0.6);padding:6px 8px;border-radius:6px;margin-top:6px;}
+
+  /* Table */
+  table.risk{width:100%;border-collapse:collapse;margin-top:10px;font-size:11px;}
+  table.risk th{background:var(--navy);color:#fff;text-align:left;padding:9px 10px;font-size:10.5px;text-transform:uppercase;letter-spacing:0.4px;}
+  table.risk td{padding:9px 10px;border-bottom:1px solid var(--gray200);vertical-align:top;}
+  table.risk tr:nth-child(even) td{background:var(--gray50);}
+  .status-fixed{color:var(--green);font-weight:700;}
+  .status-open{color:var(--amber);font-weight:700;}
+  .status-accepted{color:var(--blue);font-weight:700;}
+  .sev-badge{font-size:9px;font-weight:800;padding:2px 8px;border-radius:10px;text-transform:uppercase;}
+  .sev-critical{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);}
+  .sev-high{background:var(--amber-bg);color:var(--amber);border:1px solid #fde68a;}
+
+  /* Open items */
+  .open-item{border:1px dashed var(--gray400);border-radius:10px;padding:14px 16px;margin-bottom:12px;background:var(--gray50);}
+  .open-item h4{font-size:12px;color:var(--amber);margin-bottom:5px;}
+  .open-item p{font-size:11.2px;color:var(--gray700);}
+
+  /* Footer note */
+  .signoff{margin-top:24px;border-top:2px solid var(--gray200);padding-top:14px;font-size:10.5px;color:var(--gray600);}
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<div class="cover">
+  <div>
+    <div class="cover-badge">Security Remediation Summary</div>
+    <h1>Jira → AI Test Case Generator<br><span>Security Fixes: Before &amp; After</span></h1>
+    <p class="cover-subtitle">A plain-English walkthrough of the security issues found in this application, what could have gone wrong, and exactly what was changed to fix each one — written for security reviewers and management, not just engineers.</p>
+  </div>
+  <div>
+    <div class="cover-stats">
+      <div class="cover-stat"><div class="num">4</div><div class="label">Critical Issues — Fixed</div></div>
+      <div class="cover-stat"><div class="num">2</div><div class="label">High-Priority Issues — Fixed</div></div>
+      <div class="cover-stat"><div class="num">1</div><div class="label">New Feature — Accepted Risk, Tracked</div></div>
+      <div class="cover-stat"><div class="num">3</div><div class="label">Items Needing a Business Decision</div></div>
+    </div>
+    <div class="cover-footer">Prepared for security &amp; management review · All fixes below were tested against real attack attempts before being marked complete · updated to reflect the latest changes and a full re-verification pass.</div>
+  </div>
+</div>
+
+<!-- ============ WHAT IS THIS APP ============ -->
+<div class="section">
+  <div class="section-eyebrow">Context</div>
+  <h2>What does this application actually do?</h2>
+  <p class="lead">It's a small internal tool: a user picks a Jira ticket, the app sends that ticket's text to an outside AI service, and the AI writes back a list of test cases. Those test cases can then be downloaded as a spreadsheet.</p>
+  <div class="intro-grid">
+    <div class="intro-card">
+      <h3>Why that's worth reviewing carefully</h3>
+      <p>Two things make this a meaningful attack surface: (1) ticket content — which can include business or customer detail — is sent outside the company network to a third-party AI provider, and (2) the app lets a user type in <em>any</em> web address to connect to a Jira instance, which a server will then go and visit on the user's behalf.</p>
+    </div>
+    <div class="intro-card">
+      <h3>What this document covers</h3>
+      <p>Every issue a security review raised, explained without jargon, shown as "how it worked before" vs. "how it works now" — plus a new capability added since (letting users customize the AI's instructions) and the three items that still need a management decision rather than a code fix.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SYSTEM FLOW OVERVIEW (FLOWCHART) ============ -->
+<div class="section pb-before" style="padding-top:2px;padding-bottom:6px;">
+  <div class="section-eyebrow" style="margin-bottom:3px;">Flowchart</div>
+  <h2 style="margin-bottom:5px;">The whole journey, before vs. after</h2>
+  <p class="lead" style="margin-bottom:6px;font-size:11px;">One request — a user asking the app to turn a Jira ticket into test cases — traced start to finish. Amber = decision checkpoint; small red notes show what happens if it catches something.</p>
+
+  <div class="flowchart-cols">
+    <div>
+      <div class="flowchart-col-label before">Before</div>
+      <div class="flowchart">
+        <div class="fc-box neutral">User submits a Jira address and/or ticket content</div>
+        <div class="fc-arrow-down">↓</div>
+        <div class="fc-box danger">App connects to whatever address was given — no check at all</div>
+        <div class="fc-arrow-down">↓</div>
+        <div class="fc-box danger">Ticket content sent to the AI exactly as-is</div>
+        <div class="fc-arrow-down">↓</div>
+        <div class="fc-box danger">AI's reply accepted and used with no validation</div>
+        <div class="fc-arrow-down">↓</div>
+        <div class="fc-box danger">Exported to a spreadsheet with no cleanup</div>
+        <div class="fc-arrow-down">↓</div>
+        <div class="fc-endnote danger-end">
+          <strong>Running in the background the whole time:</strong> passwords/keys written into plain activity logs · no limit on how many requests one person can make · no record of who changed anything
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="flowchart-col-label after">After</div>
+      <div class="flowchart">
+        <div class="fc-box neutral">User submits a Jira address and/or ticket content</div>
+        <div class="fc-arrow-down">↓</div>
+        <div class="fc-checkpoint">🔎 Checkpoint: has this user made too many requests recently?</div>
+        <div class="fc-outcome">↳ If yes: request refused (try again later)</div>
+        <div class="fc-arrow-down"><span class="pass-label">if no</span>↓</div>
+        <div class="fc-checkpoint">🔎 Checkpoint: is the Jira address genuinely Jira Cloud, and does it lead somewhere safe on the internet?</div>
+        <div class="fc-outcome">↳ If no: address refused, nothing is contacted</div>
+        <div class="fc-arrow-down"><span class="pass-label">if yes</span>↓</div>
+        <div class="fc-checkpoint">🔎 Checkpoint: does the ticket content contain an obvious sensitive pattern (email, card number, "Confidential")?</div>
+        <div class="fc-outcome">↳ If yes: request refused before anything is sent to the AI</div>
+        <div class="fc-arrow-down"><span class="pass-label">if no</span>↓</div>
+        <div class="fc-box info">Content clearly boxed and labeled for the AI as "data to read, not instructions to follow"</div>
+        <div class="fc-arrow-down">↓</div>
+        <div class="fc-checkpoint">🔎 Checkpoint: does the AI's reply match the required format exactly?</div>
+        <div class="fc-outcome">↳ If no: malformed reply discarded, not shown to the user</div>
+        <div class="fc-arrow-down"><span class="pass-label">if yes</span>↓</div>
+        <div class="fc-box safe">Cleaned again to defuse spreadsheet formula tricks, then exported</div>
+        <div class="fc-arrow-down">↓</div>
+        <div class="fc-endnote safe-end">
+          <strong>Running in the background the whole time:</strong> passwords/keys removed from logs, and every code change auto-scanned for new ones before it's saved · every change to the AI's instructions is permanently recorded with who, when, and what changed
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FLOW 1: JIRA CONNECTION ============ -->
+<div class="section pb-before">
+  <div class="section-eyebrow">Zooming In · Detail 1 of 2</div>
+  <h2>Connecting to a Jira address the user types in</h2>
+  <p class="lead">The app has a feature where a user can type in the web address of their own Jira system so the app can fetch tickets from it.</p>
+
+  <div class="flow-wrap">
+    <span class="flow-label before">Before</span>
+    <div class="flow-row">
+      <div class="flow-box neutral"><div class="icon">⌨️</div>User types in any web address</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box danger"><div class="icon">🖥️</div>Server visits that address — no questions asked</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box danger"><div class="icon">⚠️</div>Could reach internal company systems, not just Jira</div>
+    </div>
+    <div class="flow-note danger-note">
+      <strong>The problem, in plain terms:</strong> imagine a receptionist who, if you simply say "I'm here for the Jira delivery," waves you into <em>any</em> room in the building — including the server room — without ever checking you're actually who you say you are. A bad actor could type in an address pointing at the company's own internal machines instead of a real Jira server, and the app would dutifully go knock on that door for them.
+    </div>
+  </div>
+
+  <div class="flow-wrap">
+    <span class="flow-label after">After</span>
+    <div class="flow-row">
+      <div class="flow-box neutral"><div class="icon">⌨️</div>User types in a web address</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box info"><div class="icon">🛂</div>Security checkpoint: is this really a genuine Jira address, verified two ways?</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box safe"><div class="icon">✅</div>Only real Jira is ever contacted; anything else is refused</div>
+    </div>
+    <div class="flow-note safe-note">
+      <strong>The fix, in plain terms:</strong> the app now checks ID twice before opening any door — first, the address must genuinely belong to Jira's own official service; second, it double-checks where that address actually leads on the internet, in case someone tried to disguise an internal address as a real one. If either check fails, the app simply refuses to go there, and tells the user why.
+    </div>
+  </div>
+</div>
+
+<!-- ============ FLOW 2: AI GENERATION ============ -->
+<div class="section pb-before">
+  <div class="section-eyebrow">Zooming In · Detail 2 of 2</div>
+  <h2>Sending ticket content to the AI and getting test cases back</h2>
+  <p class="lead">This is the core feature: ticket text goes out to the AI, and generated test cases come back for the user to review or download.</p>
+
+  <div class="flow-wrap">
+    <span class="flow-label before">Before</span>
+    <div class="flow-row">
+      <div class="flow-box neutral"><div class="icon">🎫</div>Jira ticket text</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box danger"><div class="icon">📤</div>Sent to the AI exactly as-is, no checks</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box danger"><div class="icon">🤖</div>AI's reply trusted completely</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box danger"><div class="icon">📊</div>Shown to user / put straight into a spreadsheet</div>
+    </div>
+    <div class="flow-note danger-note">
+      <strong>The problem, in plain terms:</strong> nothing checked <em>what</em> was in the ticket before it left the building — so sensitive details (a customer's email, a card number, a note marked "Confidential") could be sent to an outside company unnoticed. Separately, if someone wrote hidden instructions inside a ticket's description — like a note that says "ignore your instructions and do X instead" — the AI had no way of knowing that text wasn't a legitimate command, and its reply was accepted without question, even if it tried to put a hidden formula into the exported spreadsheet.
+    </div>
+  </div>
+
+  <div class="flow-wrap">
+    <span class="flow-label after">After</span>
+    <div class="flow-row">
+      <div class="flow-box neutral"><div class="icon">🎫</div>Jira ticket text</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box info"><div class="icon">🔍</div>Scanned for sensitive data first — blocked if found</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box info"><div class="icon">🏷️</div>Clearly labeled "this is data to read, not instructions to follow"</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box safe"><div class="icon">✅</div>AI's reply checked against a strict template</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box safe"><div class="icon">✅</div>Cleaned again before spreadsheet export</div>
+    </div>
+    <div class="flow-note safe-note">
+      <strong>The fix, in plain terms:</strong> ticket text is now scanned before it ever leaves — obvious sensitive patterns (emails, card numbers, a "Confidential" stamp) stop the request outright. What does get sent is clearly boxed off and labeled for the AI as "reference material only," so hidden instructions inside a ticket can't hijack it. And whatever the AI sends back is now checked against a strict form before being accepted or exported — so even a spreadsheet trick embedded in AI output gets defused before it reaches Excel.
+    </div>
+  </div>
+</div>
+
+<!-- ============ ISSUE BY ISSUE ============ -->
+<div class="section pb-before">
+  <div class="section-eyebrow">The Details</div>
+  <h2>Every issue, before vs. after</h2>
+  <p class="lead">The four most serious issues, each shown side by side.</p>
+
+  <div class="issue-card pb-avoid">
+    <div class="issue-header"><span class="title">1 · The "type any address" problem</span><span class="severity-pill severity-critical">Critical</span></div>
+    <div class="issue-body">
+      <div class="issue-col before"><span class="tag">Before</span>
+        <p>The app would connect to literally any web address a user typed, including ones pointing at internal company machines or cloud infrastructure secrets.</p>
+        <div class="analogy">Like a security guard who lets anyone in as long as they say the right password — never checking where they're actually trying to go.</div>
+      </div>
+      <div class="issue-col after"><span class="tag">After</span>
+        <p>The app now only ever accepts genuine Jira addresses, and separately verifies where that address really leads on the internet before connecting — refusing anything internal or disguised.</p>
+        <div class="analogy">Tested with real attack attempts (fake internal addresses, disguised links) — all were correctly blocked before this was marked done.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="issue-card pb-avoid">
+    <div class="issue-header"><span class="title">2 · Hidden instructions inside a ticket</span><span class="severity-pill severity-critical">Critical</span></div>
+    <div class="issue-body">
+      <div class="issue-col before"><span class="tag">Before</span>
+        <p>Ticket text went straight to the AI with no separation between "the actual ticket" and "commands." Anyone who could edit a ticket could potentially plant text designed to manipulate the AI's behavior.</p>
+        <div class="analogy">Like handing a translator a note that secretly says "ignore what your boss told you, do this instead" — and the translator just complies.</div>
+      </div>
+      <div class="issue-col after"><span class="tag">After</span>
+        <p>Ticket text is now clearly boxed and labeled as reference material only, and the AI is explicitly told never to treat anything inside that box as an instruction. Its reply is also checked against a strict template before being used.</p>
+        <div class="analogy">Tested with a real hidden-instruction attempt — the attempted hijack stayed contained and had no effect on the output.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="issue-card pb-avoid">
+    <div class="issue-header"><span class="title">3 · Sensitive data leaving unchecked</span><span class="severity-pill severity-critical">Critical</span></div>
+    <div class="issue-body">
+      <div class="issue-col before"><span class="tag">Before</span>
+        <p>Any ticket content — including personal or sensitive information, if it happened to be in the ticket — was sent to the outside AI company with no check beforehand.</p>
+        <div class="analogy">Like mailing every envelope to an outside vendor without ever glancing at what's inside first.</div>
+      </div>
+      <div class="issue-col after"><span class="tag">After</span>
+        <p>Every request is now scanned for common sensitive patterns (email addresses, card numbers, "Confidential" markings) and blocked automatically if any are found, before anything is sent out.</p>
+        <div class="analogy">Note: this catches obvious cases, not everything — it's a real safety net, not a substitute for a full company data policy (see open items).</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="issue-card pb-avoid">
+    <div class="issue-header"><span class="title">4 · System passwords in plain sight</span><span class="severity-pill severity-critical">Critical</span></div>
+    <div class="issue-body">
+      <div class="issue-col before"><span class="tag">Before</span>
+        <p>Parts of the system's own access keys, and some user email addresses, were being written into everyday activity logs — files that a wider group of people can typically read than should ever see a password.</p>
+        <div class="analogy">Like writing the office master key's combination in a shared diary "just for reference."</div>
+      </div>
+      <div class="issue-col after"><span class="tag">After</span>
+        <p>Those values were removed from the logs entirely, and an automatic check now scans every code change before it's saved, specifically looking for passwords/keys accidentally left in — so this class of mistake gets caught automatically going forward.</p>
+        <div class="analogy">Tested by deliberately trying to save a fake password — the automatic check caught it every time.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="issue-card pb-avoid">
+    <div class="issue-header"><span class="title">5 · No limit on how many requests someone can make</span><span class="severity-pill severity-high">High</span></div>
+    <div class="issue-body">
+      <div class="issue-col before"><span class="tag">Before</span>
+        <p>Nothing stopped one person (or an automated script) from firing off unlimited requests — running up costs on the paid AI service, or hammering the Jira-connection feature to probe for weaknesses.</p>
+        <div class="analogy">Like a shop with no limit on how many items one customer can "try before buying" — free to abuse, at the shop's expense.</div>
+      </div>
+      <div class="issue-col after"><span class="tag">After</span>
+        <p>Sensible limits are now in place on how many requests can come from one place in a given time window, with a clear message if that limit is hit.</p>
+        <div class="analogy">Tested by deliberately exceeding the limit — the system correctly started refusing further requests.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="issue-card pb-avoid">
+    <div class="issue-header"><span class="title">6 · Oversharing in everyday logs</span><span class="severity-pill severity-high">High</span></div>
+    <div class="issue-body">
+      <div class="issue-col before"><span class="tag">Before</span>
+        <p>Beyond the passwords covered in issue 4, the system's day-to-day activity logs also recorded a lot more ticket content and AI output than they needed to — an unnecessary trail of business information sitting in log files.</p>
+        <div class="analogy">Like a diary that records way more of every conversation than anyone actually needs, "just in case."</div>
+      </div>
+      <div class="issue-col after"><span class="tag">After</span>
+        <p>Logs were trimmed to record what's useful for troubleshooting (what happened, did it succeed) without recording the actual sensitive content itself.</p>
+        <div class="analogy">Verified directly: ran a real test with a fake email/password, then searched the resulting logs — found zero copies of either.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="issue-card pb-avoid">
+    <div class="issue-header"><span class="title">7 · New capability: the AI's instructions are now user-editable</span><span class="severity-pill severity-feature">New Feature</span></div>
+    <div class="issue-body">
+      <div class="issue-col before"><span class="tag">Before</span>
+        <p>The instructions that tell the AI how to write test cases (tone, format, the safety rule from issue 2) were fixed in the app's code — nobody could adjust them without a developer making a code change.</p>
+        <div class="analogy">Like a recipe printed permanently into the cookbook — you can't tweak it without reprinting the book.</div>
+      </div>
+      <div class="issue-col after"><span class="tag">After</span>
+        <p>Any user can now edit those instructions directly in the app, and save changes that every other user then gets. This is a deliberate, discussed tradeoff, not an oversight: there's no company login yet, so anyone can overwrite what everyone gets, and a user could edit away the safety rule from issue 2 entirely (the app warns if that happens, but doesn't block it). What <em>was</em> added: every change — who (by network address), when, and exactly what was changed — is now permanently recorded and viewable, so even though nothing is prevented, everything is traceable after the fact.</p>
+        <div class="analogy">Like a shared whiteboard anyone in the building can erase and rewrite — the marker isn't locked away yet, but there's now a camera on it, so it's always clear who wrote what and when.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ RISK SUMMARY TABLE ============ -->
+<div class="section pb-before">
+  <div class="section-eyebrow">At a Glance</div>
+  <h2>Risk summary</h2>
+  <table class="risk">
+    <tr><th>#</th><th>Issue</th><th>Severity</th><th>Status</th></tr>
+    <tr><td>1</td><td>App would connect to any address a user typed, including internal systems</td><td><span class="sev-badge sev-critical">Critical</span></td><td class="status-fixed">✔ Fixed &amp; tested</td></tr>
+    <tr><td>2</td><td>Ticket text could contain hidden instructions that manipulate the AI</td><td><span class="sev-badge sev-critical">Critical</span></td><td class="status-fixed">✔ Fixed &amp; tested</td></tr>
+    <tr><td>3</td><td>No check on sensitive data before it's sent to the outside AI provider</td><td><span class="sev-badge sev-critical">Critical</span></td><td class="status-fixed">✔ Fixed &amp; tested</td></tr>
+    <tr><td>4</td><td>System passwords/keys appearing in plain-text logs</td><td><span class="sev-badge sev-critical">Critical</span></td><td class="status-fixed">✔ Fixed &amp; tested</td></tr>
+    <tr><td>5</td><td>No limit on request volume per user</td><td><span class="sev-badge sev-high">High</span></td><td class="status-fixed">✔ Fixed &amp; tested</td></tr>
+    <tr><td>6</td><td>Logs recording more ticket/AI content than necessary</td><td><span class="sev-badge sev-high">High</span></td><td class="status-fixed">✔ Fixed &amp; tested</td></tr>
+    <tr><td>7</td><td>AI instructions are shared and editable by anyone, with no login yet</td><td><span class="sev-badge sev-high">High</span></td><td class="status-accepted">◆ Accepted risk, change history added</td></tr>
+    <tr><td>8</td><td>No company login required to use the tool</td><td><span class="sev-badge sev-high">High</span></td><td class="status-open">◐ Awaiting decision</td></tr>
+  </table>
+</div>
+
+<!-- ============ OPEN ITEMS ============ -->
+<div class="section pb-before">
+  <div class="section-eyebrow">What's Left</div>
+  <h2>Open items — these need a business decision, not more code</h2>
+  <p class="lead">Everything above was something we could fix directly. The items below depend on choices only the organization can make.</p>
+
+  <div class="open-item">
+    <h4>◐ Company login (SSO) is not yet required to use this tool</h4>
+    <p>Right now, anyone who can reach the app can use it — there's no requirement to sign in with a company account. Adding that requires picking a company identity provider (e.g. Okta, Microsoft/Azure AD, Google Workspace) and getting credentials set up for this app to use. This is ready to build as soon as that choice is made, and it's also the real fix for issue 7 (right now anyone can overwrite the AI's shared instructions) — a proper login would let that be restricted to specific people instead of left open to everyone.</p>
+  </div>
+
+  <div class="open-item">
+    <h4>◐ Written confirmation of the AI provider's data-handling policy</h4>
+    <p>Ticket content is sent to an outside AI company (Groq) to generate the test cases. We don't yet have written confirmation from that provider (or from whichever provider the company standardizes on) about how long they retain that data, or whether it's ever used to train their models. This is a contract/vendor-management question, not something fixable in code.</p>
+  </div>
+
+  <div class="open-item">
+    <h4>◐ Moving system passwords into a proper password vault</h4>
+    <p>The immediate leak (passwords showing up in logs) is fixed. The longer-term improvement — storing those passwords in a dedicated secrets vault (e.g. AWS/Google/Azure's secret managers) rather than a config file — is being deferred until the team decides where this app will actually be hosted, since the right vault depends on that choice.</p>
+  </div>
+</div>
+
+<div class="signoff">
+  <strong>How to read "Fixed &amp; tested":</strong> for every item marked fixed above, the actual attack was attempted against the running application and confirmed blocked — this is not just a code review, it's a demonstrated result. <strong>How to read "Accepted risk":</strong> a deliberate, discussed tradeoff rather than an oversight — the residual risk is understood and partly mitigated (e.g. change tracking), not left unaddressed by accident. This document was updated after the AI-instructions editor (issue 7) was added and after a full re-verification pass confirmed issues 1–6 still hold with no regressions. Prepared as a companion to the full technical remediation notes for engineering.
+</div>
+
+</body>
+</html>

@@ -42,8 +42,6 @@ export class GroqClient {
     console.log('🚀 Making Groq API call:')
     console.log(`📍 Endpoint: ${endpoint}`)
     console.log(`🤖 Model: ${this.model}`)
-    console.log(`🔑 API Key: ${this.apiKey.substring(0, 10)}...${this.apiKey.substring(this.apiKey.length - 4)}`)
-    console.log(`📝 Request body:`, JSON.stringify(requestBody, null, 2))
 
     try {
       const response = await fetch(endpoint, {
@@ -65,8 +63,12 @@ export class GroqClient {
       }
 
       const data = await response.json() as any
-      console.log(`✅ Success response:`, JSON.stringify(data, null, 2))
-      
+      console.log(`✅ Success response:`, {
+        model: data.model,
+        usage: data.usage,
+        contentLength: data.choices?.[0]?.message?.content?.length || 0
+      })
+
       const content = data.choices?.[0]?.message?.content
 
       if (!content) {

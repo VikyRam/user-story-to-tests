@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(pkill -f \"concurrently\")",
+      "Bash(pkill -f \"tsx watch src/server.ts\")",
+      "Bash(pkill -f \"vite$\")",
+      "Bash(lsof -i :8080 -i :5173)",
+      "Bash(npm run *)",
+      "Bash(curl -s http://localhost:8080/api/health)",
+      "Bash(curl -s -o /dev/null -w \"frontend HTTP %{http_code}\\\\n\" http://localhost:5173/)",
+      "Bash(curl -s -w \" => HTTP %{http_code}\\\\n\" -X POST http://localhost:8080/api/jira/test-credentials -H \"Content-Type: application/json\" -d '{\"jiraUrl\":\"http://169.254.169.254/\",\"jiraEmail\":\"a@b.com\",\"jiraApiToken\":\"x\"}')",
+      "Bash(curl -s -w \" => HTTP %{http_code}\\\\n\" -X POST http://localhost:8080/api/jira/projects -H \"Content-Type: application/json\" -d '{\"jiraUrl\":\"https://10.0.0.5\",\"jiraEmail\":\"a@b.com\",\"jiraApiToken\":\"x\"}')",
+      "Bash(curl -s -w \" => HTTP %{http_code}\\\\n\" -X POST http://localhost:8080/api/jira/projects/TEST/stories -H \"Content-Type: application/json\" -d '{\"jiraUrl\":\"https://localhost:8080\",\"jiraEmail\":\"a@b.com\",\"jiraApiToken\":\"x\"}')",
+      "Bash(curl -s -w \" => HTTP %{http_code}\\\\n\" -X POST http://localhost:8080/api/jira/test-credentials -H \"Content-Type: application/json\" -d '{\"jiraUrl\":\"https://evil.com\",\"jiraEmail\":\"a@b.com\",\"jiraApiToken\":\"x\"}')",
+      "Bash(curl -s -w \" => HTTP %{http_code}\\\\n\" -X POST http://localhost:8080/api/jira/test-credentials -H \"Content-Type: application/json\" -d '{\"jiraUrl\":\"https://acmecorp.atlassian.net\",\"jiraEmail\":\"a@b.com\",\"jiraApiToken\":\"x\"}')",
+      "Bash(python3 -c ' *)",
+      "Bash(npx secretlint *)",
+      "Bash(echo \"exit code: $?\")",
+      "Bash(rm -f /tmp/sltest.env)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(> /Users/vignesh/Documents/GitHub/user-story-to-tests/dev-servers.log)",
+      "Bash(curl -s -o /dev/null -X POST http://localhost:8080/api/jira/test-credentials -H 'Content-Type: application/json' -d '{\"jiraUrl\":\"https://acmecorp.atlassian.net\",\"jiraEmail\":\"super-secret-user@acmecorp.com\",\"jiraApiToken\":\"fake-secret-token-xyz123\"}')",
+      "Bash(curl -s http://localhost:8080/api/prompt-template)",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\('isDefault:', d['isDefault']\\)\")",
+      "Bash(npx tsx -e ' *)",
+      "Bash(curl -s -w \" => HTTP %{http_code}\\\\n\" -X POST http://localhost:8080/api/generate-tests -H \"Content-Type: application/json\" -d '{\"storyTitle\":\"x\",\"acceptanceCriteria\":\"contact admin@example.com\"}')",
+      "Bash(curl -s -w \" => HTTP %{http_code}\\\\n\" -X POST http://localhost:8080/api/generate-tests -H \"Content-Type: application/json\" -d '{\"storyTitle\":\"x\",\"acceptanceCriteria\":\"SSN 078-05-1120 must be masked\"}')",
+      "Bash(curl -s -w \" => HTTP %{http_code}\\\\n\" -X POST http://localhost:8080/api/generate-tests -H \"Content-Type: application/json\" -d '{\"storyTitle\":\"x\",\"acceptanceCriteria\":\"CONFIDENTIAL rollout plan details\"}')",
+      "Bash(curl -s -w \" => HTTP %{http_code}\\\\n\" -X POST http://localhost:8080/api/generate-tests -H \"Content-Type: application/json\" -d '{\"storyTitle\":\"Login\",\"acceptanceCriteria\":\"User logs in with valid credentials and sees dashboard\"}')",
+      "Bash(rm -rf /private/tmp/claude-501/-Users-vignesh-Documents-GitHub-user-story-to-tests/297dd0f8-3b2b-4c75-8e01-a740321e812d/scratchpad/pdf_preview/*.jpg)",
+      "Bash(pdftoppm -png -r 100 -f 3 -l 4 /Users/vignesh/Documents/GitHub/user-story-to-tests/Security_Fixes_Before_After.pdf /private/tmp/claude-501/-Users-vignesh-Documents-GitHub-user-story-to-tests/297dd0f8-3b2b-4c75-8e01-a740321e812d/scratchpad/page)"
+    ]
+  }
+}

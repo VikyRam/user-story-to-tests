@@ -6,119 +6,183 @@ interface DownloadButtonsProps {
   storyTitle: string
 }
 
+/**
+ * Test case content ultimately originates from Jira issue text run through an
+ * LLM, so it's untrusted by the time it reaches export. Spreadsheet apps
+ * (Excel, Google Sheets, LibreOffice) treat a cell that starts with
+ * =, +, -, or @ as a formula on open - a classic CSV/Excel injection vector.
+ * Prefixing with a leading apostrophe forces the value to be read as literal
+ * text. See OWASP's CSV Injection guidance.
+ */
+function sanitizeForSpreadsheet(value: string): string {
+  if (/^[=+\-@\t\r]/.test(value)) {
+    return `'${value}`
+  }
+  return value
+}
+
+/**
+ * Standard layout: one row per test case, steps combined into a single cell.
+ * Easiest to review by eye, matches the on-screen results table.
+ */
+const STANDARD_HEADERS = ['Test Case ID', 'Title', 'Category', 'Priority', 'Expected Result', 'Steps', 'Test Data']
+
+function buildStandardRows(cases: TestCase[]): string[][] {
+  return cases.map((testCase) => [
+    testCase.id,
+    sanitizeForSpreadsheet(testCase.title),
+    testCase.category,
+    testCase.priority,
+    sanitizeForSpreadsheet(testCase.expectedResult),
+    sanitizeForSpreadsheet(testCase.steps.join(' | ')),
+    sanitizeForSpreadsheet(testCase.testData || 'N/A')
+  ])
+}
+
+/**
+ * Jira Xray's Test Case Importer expects one row per manual test STEP, with
+ * rows for the same test grouped by a shared Test Case Identifier (TCID) -
+ * see https://docs.getxray.app/display/XRAY/Importing+Manual+Tests+using+Test+Case+Importer.
+ * Our data model has one testData/expectedResult per test case rather than
+ * per step, so those are repeated on every step row (Test Data) or attached
+ * to the final step only (Expected Result, since it represents the outcome
+ * after completing all actions).
+ */
+const XRAY_HEADERS = ['TCID', 'Test Summary', 'Test Type', 'Priority', 'Labels', 'Action', 'Data', 'Expected Result']
+
+function buildXrayRows(cases: TestCase[]): string[][] {
+  const rows: string[][] = []
+  cases.forEach((testCase: TestCase) => {
+    const steps = testCase.steps.length > 0 ? testCase.steps : ['']
+    steps.forEach((step, index) => {
+      const isLastStep = index === steps.length - 1
+      rows.push([
+        testCase.id,
+        sanitizeForSpreadsheet(testCase.title),
+        'Manual',
+        testCase.priority,
+        testCase.category,
+        sanitizeForSpreadsheet(step),
+        sanitizeForSpreadsheet(testCase.testData || ''),
+        isLastStep ? sanitizeForSpreadsheet(testCase.expectedResult) : ''
+      ])
+    })
+  })
+  return rows
+}
+
+function downloadTextFile(content: string, mimeType: string, filename: string): void {
+  const dataUri = new Blob([content], { type: mimeType })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(dataUri)
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
+
+function toCsv(headers: string[], rows: string[][]): string {
+  let csv = headers.join(',') + '\n'
+  rows.forEach((row) => {
+    csv += row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',') + '\n'
+  })
+  return csv
+}
+
+function writeXlsx(headers: string[], rows: string[][], colWidths: number[], filename: string): void {
+  const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows])
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Test Cases')
+  worksheet['!cols'] = colWidths.map((wch) => ({ wch }))
+  XLSX.writeFile(workbook, filename)
+}
+
 export function DownloadButtons({ results, storyTitle }: DownloadButtonsProps) {
-  const generateFileName = (format: string): string => {
+  const generateFileName = (suffix: string, format: string): string => {
     const timestamp = new Date().toISOString().split('T')[0]
     const sanitizedTitle = storyTitle.replace(/[^a-z0-9]/gi, '_').toLowerCase()
-    return `${sanitizedTitle}_testcases_${timestamp}.${format}`
+    return `${sanitizedTitle}_${suffix}_${timestamp}.${format}`
   }
 
   const downloadJSON = () => {
-    const dataStr = JSON.stringify(results, null, 2)
-    const dataUri = new Blob([dataStr], { type: 'application/json' })
-    const exportFileDefaultName = generateFileName('json')
-    
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(dataUri)
-    link.download = exportFileDefaultName
-    link.click()
-    URL.revokeObjectURL(link.href)
+    downloadTextFile(JSON.stringify(results, null, 2), 'application/json', generateFileName('testcases', 'json'))
   }
 
-  const downloadCSV = () => {
-    let csv = 'Test Case ID,Title,Category,Expected Result,Steps,Test Data\n'
-    
-    results.cases.forEach((testCase: TestCase) => {
-      const stepsText = testCase.steps.join(' | ')
-      const testDataText = testCase.testData || 'N/A'
-      const row = [
-        testCase.id,
-        `"${testCase.title.replace(/"/g, '""')}"`,
-        testCase.category,
-        `"${testCase.expectedResult.replace(/"/g, '""')}"`,
-        `"${stepsText.replace(/"/g, '""')}"`,
-        `"${testDataText.replace(/"/g, '""')}"`
-      ].join(',')
-      csv += row + '\n'
-    })
-
-    const dataUri = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const exportFileDefaultName = generateFileName('csv')
-    
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(dataUri)
-    link.download = exportFileDefaultName
-    link.click()
-    URL.revokeObjectURL(link.href)
+  const downloadStandardCSV = () => {
+    const csv = toCsv(STANDARD_HEADERS, buildStandardRows(results.cases))
+    downloadTextFile(csv, 'text/csv;charset=utf-8;', generateFileName('testcases', 'csv'))
   }
 
-  const downloadExcel = () => {
-    // Prepare data for Excel
-    const headers = ['Test Case ID', 'Title', 'Category', 'Expected Result', 'Steps', 'Test Data']
-    const data = results.cases.map((testCase: TestCase) => [
-      testCase.id,
-      testCase.title,
-      testCase.category,
-      testCase.expectedResult,
-      testCase.steps.join('\n'),
-      testCase.testData || 'N/A'
-    ])
+  const downloadStandardExcel = () => {
+    writeXlsx(
+      STANDARD_HEADERS,
+      buildStandardRows(results.cases),
+      [12, 30, 12, 10, 35, 45, 25],
+      generateFileName('testcases', 'xlsx')
+    )
+  }
 
-    // Create worksheet with header and data
-    const worksheetData = [headers, ...data]
-    const worksheet = XLSX.utils.aoa_to_sheet(worksheetData)
+  const downloadXrayCSV = () => {
+    const csv = toCsv(XRAY_HEADERS, buildXrayRows(results.cases))
+    downloadTextFile(csv, 'text/csv;charset=utf-8;', generateFileName('xray_testcases', 'csv'))
+  }
 
-    // Create workbook
-    const workbook = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Test Cases')
-
-    // Set column widths
-    worksheet['!cols'] = [
-      { wch: 12 },  // Test Case ID
-      { wch: 30 },  // Title
-      { wch: 15 },  // Category
-      { wch: 35 },  // Expected Result
-      { wch: 35 },  // Steps
-      { wch: 25 }   // Test Data
-    ]
-
-    // Generate filename
-    const exportFileDefaultName = generateFileName('xlsx')
-
-    // Write the file
-    XLSX.writeFile(workbook, exportFileDefaultName)
+  const downloadXrayExcel = () => {
+    writeXlsx(
+      XRAY_HEADERS,
+      buildXrayRows(results.cases),
+      [12, 30, 12, 10, 12, 40, 25, 35],
+      generateFileName('xray_testcases', 'xlsx')
+    )
   }
 
   return (
     <div style={styles.downloadContainer}>
       <h3 style={styles.downloadTitle}>📥 Export Test Cases</h3>
       <div style={styles.buttonGroup}>
-        <button 
-          onClick={downloadJSON} 
+        <button
+          onClick={downloadJSON}
           style={{ ...styles.downloadBtn, ...styles.jsonBtn }}
           onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#2980b9'}
           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#3498db'}
         >
           📄 JSON
         </button>
-        <button 
-          onClick={downloadCSV} 
+        <button
+          onClick={downloadStandardCSV}
           style={{ ...styles.downloadBtn, ...styles.csvBtn }}
           onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#229954'}
           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#27ae60'}
         >
           📊 CSV
         </button>
-        <button 
-          onClick={downloadExcel} 
+        <button
+          onClick={downloadStandardExcel}
           style={{ ...styles.downloadBtn, ...styles.excelBtn }}
           onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#e67e22'}
           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#f39c12'}
         >
           📑 Excel
         </button>
+        <button
+          onClick={downloadXrayCSV}
+          style={{ ...styles.downloadBtn, ...styles.xrayBtn }}
+          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#5e3ba5'}
+          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#7048bf'}
+        >
+          🧬 Xray CSV
+        </button>
+        <button
+          onClick={downloadXrayExcel}
+          style={{ ...styles.downloadBtn, ...styles.xrayBtn }}
+          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#5e3ba5'}
+          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#7048bf'}
+        >
+          🧬 Xray Excel
+        </button>
       </div>
-      <p style={styles.downloadHint}>Files will be downloaded with today's date in the filename</p>
+      <p style={styles.downloadHint}>
+        CSV / Excel: one row per test case, for review. Xray CSV / Xray Excel: one row per step, for importing into Jira Xray's Test Case Importer.
+      </p>
     </div>
   )
 }
@@ -164,6 +228,10 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   excelBtn: {
     backgroundColor: '#f39c12',
+    color: 'white',
+  },
+  xrayBtn: {
+    backgroundColor: '#7048bf',
     color: 'white',
   },
   downloadHint: {

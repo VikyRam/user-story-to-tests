@@ -3,6 +3,7 @@ import { generateTests, fetchJiraProjects, fetchJiraStories, checkJiraHealth, fe
 import { GenerateRequest, GenerateResponse, TestCase, JiraProject, JiraUserStory } from './types'
 import { DownloadButtons } from './components/DownloadButtons'
 import { JiraCredentialsModal } from './components/JiraCredentialsModal'
+import { PromptTemplateEditor } from './components/PromptTemplateEditor'
 
 function App() {
   // Jira connection state
@@ -1043,7 +1044,9 @@ function App() {
               required
             />
           </div>
-          
+
+          <PromptTemplateEditor />
+
           <div className="form-group">
             <label htmlFor="additionalInfo" className="form-label">
               Additional Info

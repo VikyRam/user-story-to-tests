@@ -43,6 +43,7 @@ pids
 *.pid
 *.seed
 *.pid.lock
+backend/data/
 
 # Optional npm cache directory
 .npm

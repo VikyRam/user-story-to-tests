@@ -3,8 +3,9 @@
  * Handles all Jira API interactions including projects and user stories
  */
 
-import axios, { AxiosError } from 'axios'
+import axios, { AxiosError, AxiosInstance } from 'axios'
 import { jiraConfig } from '../config/jiraConfig'
+import { createSafeJiraClient, UnsafeJiraUrlError } from '../security/urlGuard'
 
 /**
  * Helper function to extract text from various Jira field formats
@@ -55,7 +56,7 @@ function extractTextFromField(field: any, fieldName: string = 'field'): string |
       const extractADFText = (node: any, depth: number = 0): void => {
         if (node.text) {
           textParts.push(node.text)
-          console.log(`[Extract] ADF text at depth ${depth}:`, node.text.substring(0, 50))
+          console.log(`[Extract] ADF text found at depth ${depth}, length:`, node.text.length)
         }
         if (Array.isArray(node.content)) {
           node.content.forEach((child: any) => extractADFText(child, depth + 1))
@@ -74,7 +75,7 @@ function extractTextFromField(field: any, fieldName: string = 'field'): string |
       field.content.forEach((item: any, idx: number) => {
         if (item.text && typeof item.text === 'string') {
           textParts.push(item.text)
-          console.log(`[Extract] Item ${idx} text:`, item.text.substring(0, 30))
+          console.log(`[Extract] Item ${idx} text length:`, item.text.length)
         }
       })
       const extracted = textParts.join('\n').trim()
@@ -85,7 +86,7 @@ function extractTextFromField(field: any, fieldName: string = 'field'): string |
     // Try to convert object to JSON string as last resort
     try {
       const jsonStr = JSON.stringify(field)
-      console.log(`[Extract] ${fieldName} converted to JSON:`, jsonStr.substring(0, 100))
+      console.log(`[Extract] ${fieldName} converted to JSON, length:`, jsonStr.length)
       if (jsonStr && jsonStr.length > 0) {
         return jsonStr
       }
@@ -228,7 +229,6 @@ class JiraService {
           }
         )
 
-        console.log('[JIRA] Agile API raw response:', JSON.stringify(agileResponse.data, null, 2))
         const boards = agileResponse.data.values || agileResponse.data || []
         console.log('[JIRA] Agile API boards extracted:', boards.length)
         console.log('[JIRA] Agile API Response:', {
@@ -497,7 +497,7 @@ class JiraService {
         if (issue.fields.customfield_10056) {
           console.log(`[JIRA BOARD] Issue ${issue.key} - Found customfield_10056`)
           acceptanceCriteria = extractTextFromField(issue.fields.customfield_10056, `customfield_10056 for ${issue.key}`)
-          console.log(`[JIRA BOARD] Issue ${issue.key} - Result:`, acceptanceCriteria?.substring(0, 100) || 'empty')
+          console.log(`[JIRA BOARD] Issue ${issue.key} - Extracted acceptance criteria length:`, acceptanceCriteria?.length || 0)
         } else if (issue.fields.customfield_10016) {
           console.log(`[JIRA BOARD] Issue ${issue.key} - Found customfield_10016`)
           acceptanceCriteria = extractTextFromField(issue.fields.customfield_10016, `customfield_10016 for ${issue.key}`)
@@ -518,7 +518,7 @@ class JiraService {
           }
         }
 
-        console.log(`[JIRA] Issue ${issue.key} - Final acceptance criteria:`, !!acceptanceCriteria, acceptanceCriteria?.substring(0, 50))
+        console.log(`[JIRA] Issue ${issue.key} - Final acceptance criteria found:`, !!acceptanceCriteria, `(${acceptanceCriteria?.length || 0} chars)`)
 
         return {
           key: issue.key,
@@ -593,7 +593,7 @@ class JiraService {
       if (issue.fields.customfield_10056) {
         console.log(`[JIRA PROJECT] Issue ${issue.key} - Found customfield_10056`)
         acceptanceCriteria = extractTextFromField(issue.fields.customfield_10056, `customfield_10056 for ${issue.key}`)
-        console.log(`[JIRA PROJECT] Issue ${issue.key} - Result:`, acceptanceCriteria?.substring(0, 100) || 'empty')
+        console.log(`[JIRA PROJECT] Issue ${issue.key} - Extracted acceptance criteria length:`, acceptanceCriteria?.length || 0)
       } else if (issue.fields.customfield_10016) {
         console.log(`[JIRA PROJECT] Issue ${issue.key} - Found customfield_10016`)
         acceptanceCriteria = extractTextFromField(issue.fields.customfield_10016, `customfield_10016 for ${issue.key}`)
@@ -719,22 +719,30 @@ export async function testJiraCredentials(
   jiraEmail: string,
   jiraApiToken: string
 ): Promise<{ success: boolean; error?: string; projectCount: number; message: string }> {
+  let testClient: AxiosInstance
+  let normalizedUrl: string
   try {
-    // Normalize URL
-    let normalizedUrl = jiraUrl.trim()
-    if (!normalizedUrl.match(/^https?:\/\//)) {
-      normalizedUrl = `https://${normalizedUrl}`
+    const safe = await createSafeJiraClient(jiraUrl)
+    testClient = safe.client
+    normalizedUrl = safe.baseUrl
+  } catch (err: any) {
+    const message = err instanceof UnsafeJiraUrlError ? err.message : 'Invalid Jira URL'
+    console.warn('[JIRA TEST] Rejected unsafe Jira URL:', message)
+    return {
+      success: false,
+      error: message,
+      projectCount: 0,
+      message: `Failed to authenticate: ${message}`
     }
-    normalizedUrl = normalizedUrl.replace(/\/$/, '') // Remove trailing slash
+  }
 
+  try {
     console.log('[JIRA TEST] Testing credentials:', {
       url: normalizedUrl,
-      email: jiraEmail,
+      hasEmail: !!jiraEmail,
       hasToken: !!jiraApiToken
     })
 
-    // Create temporary axios client with provided credentials
-    const testClient = axios.create()
     const authHeader = `Basic ${Buffer.from(`${jiraEmail}:${jiraApiToken}`).toString('base64')}`
 
     console.log('[JIRA TEST] Auth header created, making API request...')
@@ -765,7 +773,7 @@ export async function testJiraCredentials(
         message: e.message
       })
       console.log('[JIRA TEST] v2 API failed, trying v3 API...')
-      
+
       // Try v3 API
       try {
         console.log(`[JIRA TEST] Trying v3 API: ${normalizedUrl}/rest/api/3/project/search`)
@@ -835,15 +843,15 @@ export async function fetchProjectsWithCredentials(
   jiraEmail: string,
   jiraApiToken: string
 ): Promise<JiraProject[]> {
+  const { client: testClient, baseUrl: safeJiraUrl } = await createSafeJiraClient(jiraUrl)
   try {
-    const testClient = axios.create()
     const authHeader = `Basic ${Buffer.from(`${jiraEmail}:${jiraApiToken}`).toString('base64')}`
 
-    console.log('[JIRA CUSTOM] Fetching projects with custom credentials from:', jiraUrl)
+    console.log('[JIRA CUSTOM] Fetching projects with custom credentials from:', safeJiraUrl)
 
     // Use v3 API (Cloud instances only support v3 API)
     try {
-      const response = await testClient.get(`${jiraUrl}/rest/api/3/project/search`, {
+      const response = await testClient.get(`${safeJiraUrl}/rest/api/3/project/search`, {
         headers: {
           'Authorization': authHeader,
           'Accept': 'application/json'
@@ -871,9 +879,9 @@ export async function fetchProjectsWithCredentials(
     } catch (e: any) {
       console.log('[JIRA CUSTOM] v3 API failed, trying v2 API as fallback...')
       
-      // Fallback to v2 API for on-premise instances
+      // Fallback to v2 API (also served by Jira Cloud)
       try {
-        const response = await testClient.get(`${jiraUrl}/rest/api/2/project`, {
+        const response = await testClient.get(`${safeJiraUrl}/rest/api/2/project`, {
           headers: {
             'Authorization': authHeader,
             'Accept': 'application/json'
@@ -909,8 +917,8 @@ export async function fetchStoriesWithCredentials(
   jiraEmail: string,
   jiraApiToken: string
 ): Promise<JiraUserStory[]> {
+  const { client: testClient, baseUrl: safeJiraUrl } = await createSafeJiraClient(jiraUrl)
   try {
-    const testClient = axios.create()
     const authHeader = `Basic ${Buffer.from(`${jiraEmail}:${jiraApiToken}`).toString('base64')}`
 
     console.log('[JIRA CUSTOM] Fetching stories for', projectKey)
@@ -919,7 +927,7 @@ export async function fetchStoriesWithCredentials(
     if (projectKey.startsWith('BOARD_')) {
       const boardId = projectKey.replace('BOARD_', '')
       const response = await testClient.get(
-        `${jiraUrl}/rest/agile/1.0/board/${boardId}/issue`,
+        `${safeJiraUrl}/rest/agile/1.0/board/${boardId}/issue`,
         {
           headers: {
             'Authorization': authHeader
@@ -968,7 +976,7 @@ export async function fetchStoriesWithCredentials(
     // First, try to fetch boards for this project to get board ID
     try {
       const boardsResponse = await testClient.get(
-        `${jiraUrl}/rest/agile/1.0/board`,
+        `${safeJiraUrl}/rest/agile/1.0/board`,
         {
           headers: {
             'Authorization': authHeader
@@ -988,7 +996,7 @@ export async function fetchStoriesWithCredentials(
         console.log(`[JIRA CUSTOM] Found board ${boardId} for project ${projectKey}`)
 
         const issuesResponse = await testClient.get(
-          `${jiraUrl}/rest/agile/1.0/board/${boardId}/issue`,
+          `${safeJiraUrl}/rest/agile/1.0/board/${boardId}/issue`,
           {
             headers: {
               'Authorization': authHeader
@@ -1041,7 +1049,7 @@ export async function fetchStoriesWithCredentials(
     // Fallback: Standard project-based query using REST API v3
     console.log(`[JIRA CUSTOM] Falling back to REST API for project ${projectKey}`)
     const response = await testClient.post(
-      `${jiraUrl}/rest/api/3/search/jql`,
+      `${safeJiraUrl}/rest/api/3/search/jql`,
       {
         jql: `project = "${projectKey}" ORDER BY created DESC`,
         fields: ['*all'],

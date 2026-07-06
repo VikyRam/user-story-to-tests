@@ -1,6 +1,6 @@
 import { GenerateRequest, GenerateResponse, JiraProject, JiraUserStory } from './types'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8091/api'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
 
 /**
  * Normalize Jira URL (ensure protocol and no trailing slash)
@@ -289,4 +289,79 @@ export async function fetchJiraBoard(boardId: string): Promise<JiraProject> {
     console.error('Error fetching Jira board:', error)
     throw error instanceof Error ? error : new Error('Failed to fetch Jira board')
   }
+}
+
+export interface PromptTemplateState {
+  template: string
+  isDefault: boolean
+  updatedAt: string | null
+  warning?: string
+}
+
+/**
+ * Fetch the current AI prompt template (the "ICEPOT template") - custom if
+ * one has been saved, otherwise the built-in default.
+ */
+export async function fetchPromptTemplate(): Promise<PromptTemplateState> {
+  const response = await fetch(`${API_BASE_URL}/prompt-template`)
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ error: 'Unknown error' }))
+    throw new Error(errorData.error || `HTTP error! status: ${response.status}`)
+  }
+  const data = await response.json()
+  return { template: data.template, isDefault: data.isDefault, updatedAt: data.updatedAt }
+}
+
+/**
+ * Save a new prompt template. This is shared across every user of the app -
+ * there's no per-user auth yet, so this overwrites what everyone gets.
+ */
+export async function savePromptTemplate(template: string): Promise<PromptTemplateState> {
+  const response = await fetch(`${API_BASE_URL}/prompt-template`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template }),
+  })
+  const data = await response.json()
+  if (!response.ok) {
+    throw new Error(data.error || `HTTP error! status: ${response.status}`)
+  }
+  return { template: data.template, isDefault: data.isDefault, updatedAt: data.updatedAt, warning: data.warning }
+}
+
+/**
+ * Reset the prompt template to the built-in default.
+ */
+export async function resetPromptTemplate(): Promise<PromptTemplateState> {
+  const response = await fetch(`${API_BASE_URL}/prompt-template/reset`, { method: 'POST' })
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ error: 'Unknown error' }))
+    throw new Error(errorData.error || `HTTP error! status: ${response.status}`)
+  }
+  const data = await response.json()
+  return { template: data.template, isDefault: data.isDefault, updatedAt: data.updatedAt }
+}
+
+export interface PromptTemplateAuditEntry {
+  timestamp: string
+  action: 'save' | 'reset'
+  ip: string
+  previousTemplate: string
+  newTemplate: string
+  safetyWarningTriggered: boolean
+}
+
+/**
+ * Fetch the audit trail of who changed the shared prompt template, when,
+ * and what changed. There's no per-user auth yet, so entries are attributed
+ * by IP rather than a real identity.
+ */
+export async function fetchPromptTemplateAudit(): Promise<PromptTemplateAuditEntry[]> {
+  const response = await fetch(`${API_BASE_URL}/prompt-template/audit`)
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ error: 'Unknown error' }))
+    throw new Error(errorData.error || `HTTP error! status: ${response.status}`)
+  }
+  const data = await response.json()
+  return data.entries
 }

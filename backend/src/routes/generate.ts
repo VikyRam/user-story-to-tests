@@ -1,15 +1,19 @@
+import crypto from 'crypto'
 import express from 'express'
 import { GroqClient } from '../llm/groqClient'
 import { GenerateRequestSchema, GenerateResponseSchema, GenerateResponse } from '../schemas'
-import { SYSTEM_PROMPT, buildPrompt } from '../prompt'
+import { buildPrompt } from '../prompt'
+import { getActiveSystemPrompt } from '../promptTemplateStore'
+import { assertContentAllowed, ClassificationBlockedError } from '../security/classificationGate'
 
 export const generateRouter = express.Router()
 
 generateRouter.post('/', async (req: express.Request, res: express.Response): Promise<void> => {
+  const requestId = crypto.randomUUID()
   try {
     // Validate request body
     const validationResult = GenerateRequestSchema.safeParse(req.body)
-    
+
     if (!validationResult.success) {
       res.status(400).json({
         error: `Validation error: ${validationResult.error.message}`
@@ -19,6 +23,25 @@ generateRouter.post('/', async (req: express.Request, res: express.Response): Pr
 
     const request = validationResult.data
 
+    try {
+      assertContentAllowed({
+        storyTitle: request.storyTitle,
+        acceptanceCriteria: request.acceptanceCriteria,
+        description: request.description,
+        additionalInfo: request.additionalInfo
+      })
+    } catch (err) {
+      if (err instanceof ClassificationBlockedError) {
+        console.warn(`[CLASSIFICATION GATE] requestId=${requestId} blocked rule=${err.ruleId}`)
+        res.status(422).json({
+          error: err.message,
+          requestId
+        })
+        return
+      }
+      throw err
+    }
+
     // Build prompts
     const userPrompt = buildPrompt(request)
 
@@ -27,7 +50,7 @@ generateRouter.post('/', async (req: express.Request, res: express.Response): Pr
 
     // Generate tests using Groq
     try {
-      const groqResponse = await groqClient.generateTests(SYSTEM_PROMPT, userPrompt)
+      const groqResponse = await groqClient.generateTests(getActiveSystemPrompt(), userPrompt)
       
       // Parse the JSON content
       let parsedResponse: GenerateResponse

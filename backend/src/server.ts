@@ -11,6 +11,8 @@ import express from 'express'
 import cors from 'cors'
 import { generateRouter } from './routes/generate'
 import { jiraRouter } from './routes/jiraRoutes'
+import { promptTemplateRouter } from './routes/promptTemplate'
+import { generateRateLimiter, jiraRateLimiter } from './middleware/rateLimit'
 
 // Debug environment variables
 console.log('Environment variables loaded:')
@@ -40,8 +42,9 @@ app.get('/api/health', (req, res) => {
 })
 
 // API routes
-app.use('/api/generate-tests', generateRouter)
-app.use('/api/jira', jiraRouter)
+app.use('/api/generate-tests', generateRateLimiter, generateRouter)
+app.use('/api/jira', jiraRateLimiter, jiraRouter)
+app.use('/api/prompt-template', promptTemplateRouter)
 
 // Error handling middleware
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
