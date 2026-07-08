@@ -1,33 +1,34 @@
-import fetch from 'node-fetch'
 import { GenerateResponse } from '../schemas'
 
-interface GroqResponse {
+interface GasResponse {
   content: string
   model?: string
   promptTokens: number
   completionTokens: number
 }
 
-export class GroqClient {
+export class GasClient {
   private apiKey: string
   private baseUrl: string
   private model: string
 
   constructor() {
-    this.apiKey = process.env.groq_API_KEY || ''
-      this.baseUrl = process.env.groq_API_BASE || 'https://api.groq.com/openai/v1'
-      this.model = process.env.groq_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct'
-      
+    this.apiKey = process.env.gas_API_KEY || ''
+      // Defaults to Groq's public API - override gas_API_BASE once the
+      // in-house GAS endpoint is available.
+      this.baseUrl = process.env.gas_API_BASE || 'https://api.groq.com/openai/v1'
+      this.model = process.env.gas_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct'
+
       if (!this.apiKey) {
-        console.warn('groq_API_KEY not found in environment variables')
+        console.warn('gas_API_KEY not found in environment variables')
       } else {
-        console.log('Groq API key configured successfully')
+        console.log('GAS API key configured successfully')
         console.log(`Using model: ${this.model}`)
         console.log(`API endpoint: ${this.baseUrl}/chat/completions`)
       }
   }
 
-  async generateTests(systemPrompt: string, userPrompt: string): Promise<GroqResponse> {
+  async generateTests(systemPrompt: string, userPrompt: string): Promise<GasResponse> {
     const endpoint = `${this.baseUrl}/chat/completions`
     const requestBody = {
       model: this.model,
@@ -39,7 +40,7 @@ export class GroqClient {
       max_tokens: 4096  // Ensure sufficient tokens for complete test case generation
     }
 
-    console.log('🚀 Making Groq API call:')
+    console.log('🚀 Making GAS API call:')
     console.log(`📍 Endpoint: ${endpoint}`)
     console.log(`🤖 Model: ${this.model}`)
 
@@ -59,7 +60,7 @@ export class GroqClient {
       if (!response.ok) {
         const errorText = await response.text()
         console.log(`❌ Error response body:`, errorText)
-        throw new Error(`Groq API error: ${response.status} ${response.statusText} - ${errorText}`)
+        throw new Error(`GAS API error: ${response.status} ${response.statusText} - ${errorText}`)
       }
 
       const data = await response.json() as any
@@ -72,7 +73,7 @@ export class GroqClient {
       const content = data.choices?.[0]?.message?.content
 
       if (!content) {
-        throw new Error('No content received from Groq API')
+        throw new Error('No content received from GAS API')
       }
 
       // Extract JSON from markdown code blocks if present
@@ -90,13 +91,13 @@ export class GroqClient {
         // If JSON is incomplete, try to fix it by closing unterminated structures
         console.warn('⚠️ Failed to parse JSON, attempting recovery from incomplete response...')
         let recoveredJson = jsonContent
-        
+
         // Approach 1: Remove trailing incomplete key-value pair
         // Find the last complete test case
         const casesMatch = recoveredJson.match(/\{\s*"id":\s*"TC-\d+"/g)
         if (casesMatch && casesMatch.length > 0) {
           console.log(`Found ${casesMatch.length} test cases in response`)
-          
+
           // Find the position of the last complete test case
           let lastCompletePos = -1
           const casesArray = recoveredJson.match(/"cases":\s*\[/)
@@ -105,25 +106,25 @@ export class GroqClient {
             let braceCount = 0
             let inString = false
             let escapeNext = false
-            
+
             for (let i = casesStart; i < recoveredJson.length; i++) {
               const char = recoveredJson[i]
-              
+
               if (escapeNext) {
                 escapeNext = false
                 continue
               }
-              
+
               if (char === '\\') {
                 escapeNext = true
                 continue
               }
-              
+
               if (char === '"') {
                 inString = !inString
                 continue
               }
-              
+
               if (!inString) {
                 if (char === '{') braceCount++
                 else if (char === '}') {
@@ -134,36 +135,36 @@ export class GroqClient {
                 }
               }
             }
-            
+
             if (lastCompletePos > 0) {
               // Trim to last complete test case and add closing brackets
-              recoveredJson = recoveredJson.substring(0, lastCompletePos + 1) + ']}' 
+              recoveredJson = recoveredJson.substring(0, lastCompletePos + 1) + ']}'
               console.log('✂️ Trimmed to last complete test case')
             }
           }
         }
-        
+
         // Approach 2: If still not valid, try simple closing
         if (!recoveredJson.endsWith('}')) {
           // Count unclosed braces
           const openBraces = (recoveredJson.match(/{/g) || []).length
           const closeBraces = (recoveredJson.match(/}/g) || []).length
           const bracesDiff = openBraces - closeBraces
-          
+
           for (let i = 0; i < bracesDiff; i++) {
             recoveredJson += '}'
           }
-          
+
           // Count unclosed brackets
           const openBrackets = (recoveredJson.match(/\[/g) || []).length
           const closeBrackets = (recoveredJson.match(/]/g) || []).length
           const bracketsDiff = openBrackets - closeBrackets
-          
+
           for (let i = 0; i < bracketsDiff; i++) {
             recoveredJson += ']'
           }
         }
-        
+
         // Try parsing the recovered JSON
         try {
           console.log('🔧 Attempting to parse recovered JSON...')
@@ -172,7 +173,7 @@ export class GroqClient {
         } catch (recoveryError) {
           console.error('❌ Recovery failed, cannot parse JSON:', recoveryError)
           console.error('Last 500 chars of recovered JSON:', recoveredJson.substring(recoveredJson.length - 500))
-          throw new Error(`Invalid JSON response from Groq API after recovery attempt: ${parseError}`)
+          throw new Error(`Invalid JSON response from GAS API after recovery attempt: ${parseError}`)
         }
       }
 
@@ -183,7 +184,7 @@ export class GroqClient {
         completionTokens: data.usage?.completion_tokens || 0
       }
     } catch (error) {
-      console.error('❌ Error calling Groq API:', error)
+      console.error('❌ Error calling GAS API:', error)
       throw error
     }
   }

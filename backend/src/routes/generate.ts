@@ -1,6 +1,6 @@
 import crypto from 'crypto'
 import express from 'express'
-import { GroqClient } from '../llm/groqClient'
+import { GasClient } from '../llm/gasClient'
 import { GenerateRequestSchema, GenerateResponseSchema, GenerateResponse } from '../schemas'
 import { buildPrompt } from '../prompt'
 import { getActiveSystemPrompt } from '../promptTemplateStore'
@@ -45,17 +45,17 @@ generateRouter.post('/', async (req: express.Request, res: express.Response): Pr
     // Build prompts
     const userPrompt = buildPrompt(request)
 
-    // Create GroqClient instance here to ensure env vars are loaded
-    const groqClient = new GroqClient()
+    // Create GasClient instance here to ensure env vars are loaded
+    const gasClient = new GasClient()
 
-    // Generate tests using Groq
+    // Generate tests using GAS
     try {
-      const groqResponse = await groqClient.generateTests(getActiveSystemPrompt(), userPrompt)
-      
+      const gasResponse = await gasClient.generateTests(getActiveSystemPrompt(), userPrompt)
+
       // Parse the JSON content
       let parsedResponse: GenerateResponse
       try {
-        parsedResponse = JSON.parse(groqResponse.content)
+        parsedResponse = JSON.parse(gasResponse.content)
         console.log('✅ JSON parsed successfully. Keys:', Object.keys(parsedResponse))
         console.log('✅ Number of cases:', parsedResponse.cases?.length)
       } catch (parseError) {
@@ -80,9 +80,9 @@ generateRouter.post('/', async (req: express.Request, res: express.Response): Pr
       // Add token usage info if available
       const finalResponse = {
         ...responseValidation.data,
-        model: groqResponse.model,
-        promptTokens: groqResponse.promptTokens,
-        completionTokens: groqResponse.completionTokens
+        model: gasResponse.model,
+        promptTokens: gasResponse.promptTokens,
+        completionTokens: gasResponse.completionTokens
       }
 
       res.json(finalResponse)

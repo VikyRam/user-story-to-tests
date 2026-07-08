@@ -3,16 +3,16 @@
  *
  * Jira content (acceptance criteria, description, etc.) leaves the app's
  * network boundary on every /api/generate-tests request - it's sent to
- * Groq's public API. This gate is the enforcement point that stops the most
+ * the GAS API. This gate is the enforcement point that stops the most
  * obviously sensitive content from being forwarded, before buildPrompt() /
- * the Groq client ever sees it.
+ * the GAS client ever sees it.
  *
  * Scope and limits (be honest about what this is): these are regex/heuristic
  * checks for a handful of common sensitive-data shapes. They will not catch
  * everything a real DLP policy would - there is no substitute for an actual
- * data classification policy from the org, and for confirming Groq's (or
- * whichever provider ends up canonical) data retention/training terms for
- * this traffic. This gate is a floor, not a complete control.
+ * data classification policy from the org, and for confirming the GAS
+ * provider's data retention/training terms for this traffic. This gate is a
+ * floor, not a complete control.
  */
 
 export class ClassificationBlockedError extends Error {
