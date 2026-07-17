@@ -11,6 +11,10 @@ export const PromptTemplateSchema = z.object({
   template: z.string().min(1, 'Template cannot be empty').max(8000, 'Template is too long (max 8000 characters)')
 })
 
+// Output is schema-validated (not just parsed as arbitrary JSON) so that
+// content injected into the prompt can, at most, influence the *values* the
+// model returns - it can't smuggle extra fields, an out-of-range priority,
+// or an oversized payload back out through /api/generate-tests.
 export const TestCaseSchema = z.object({
   id: z.string().max(20),
   title: z.string().max(300),
