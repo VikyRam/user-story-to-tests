@@ -67,6 +67,7 @@ describe('urlGuard.assertSafeJiraUrl', () => {
 
   it('rejects URLs with embedded credentials', async () => {
     const { assertSafeJiraUrl, UnsafeJiraUrlError } = await importFresh()
+    // secretlint-disable-next-line
     await expect(assertSafeJiraUrl('https://user:pass@acmecorp.atlassian.net')).rejects.toBeInstanceOf(
       UnsafeJiraUrlError
     )
